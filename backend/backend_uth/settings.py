@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -19,18 +20,31 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-14-(5=oaz_&1=%%28ps#hoqn)q&wt7p8ts46d&h(h%z7!xybs9'
+# --- Modo desarrollo vs producción -------------------------------------
+# En tu PC no se define nada: DEBUG=True y se aceptan todas las IPs.
+# En el servidor (PythonAnywhere) el archivo WSGI define:
+#   DJANGO_DEBUG=0, DJANGO_SECRET_KEY=<clave larga> y DJANGO_ALLOWED_HOSTS=<usuario>.pythonanywhere.com
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# La clave real de producción NUNCA va en el repo: llega por variable de entorno.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise RuntimeError('Falta DJANGO_SECRET_KEY en producción')
+    SECRET_KEY = 'solo-desarrollo-no-usar-en-produccion'
 
-# 10.0.2.2 = PC anfitriona vista desde el emulador de Android
-ALLOWED_HOSTS = ['192.168.68.50', '192.168.68.54', '192.168.68.56', 'localhost', '127.0.0.1', '10.0.2.2']
-# En desarrollo la IP Wi-Fi de la PC cambia seguido (.54, .56, .50…):
-# con DEBUG se acepta cualquier host para que el teléfono siempre conecte.
 if DEBUG:
+    # En desarrollo la IP Wi-Fi de la PC cambia seguido (.54, .56, .50…):
+    # se acepta cualquier host para que el teléfono siempre conecte.
     ALLOWED_HOSTS = ['*']
+else:
+    ALLOWED_HOSTS = [h.strip() for h in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS', '.pythonanywhere.com').split(',') if h.strip()]
+    # Para que el login del /admin/ funcione por https
+    CSRF_TRUSTED_ORIGINS = ['https://' + h.lstrip('.') for h in ALLOWED_HOSTS]
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # Application definition
 
@@ -121,6 +135,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# Aquí junta `collectstatic` el CSS/JS del admin para que el servidor web lo sirva
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Fotos de fachada y videos subidos desde el panel
 MEDIA_URL = '/media/'

@@ -12,3 +12,6 @@ __pycache__/
 *.sqlite3
 *.sqlite3.*
 *.bak_*
+
+# Archivos estáticos generados por collectstatic (servidor)
+backend/staticfiles/
